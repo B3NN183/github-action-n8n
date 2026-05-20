@@ -1,0 +1,88 @@
+##
+## Example: How to use the "Execute n8n Workflow" GitHub Action
+##
+
+name: Example — n8n Workflow Integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  # Pattern 1: Fire and forget
+  notify-n8n:
+    name: Notify n8n (fire and forget)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger deployment notification workflow
+        uses: B3NN183/github-action-n8n@v1
+        with:
+          n8n_url: ${{ secrets.N8N_URL }}
+          api_key: ${{ secrets.N8N_API_KEY }}
+          workflow_id: ${{ secrets.N8N_NOTIFY_WORKFLOW_ID }}
+          payload: |
+            {
+              "event": "deploy",
+              "branch": "${{ github.ref_name }}",
+              "commit": "${{ github.sha }}"
+            }
+          wait_for_completion: 'false'
+
+  # Pattern 2: Wait for result + use outputs
+  run-data-pipeline:
+    name: Trigger n8n data pipeline and wait
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run data sync workflow
+        id: pipeline
+        uses: B3NN183/github-action-n8n@v1
+        with:
+          n8n_url: ${{ secrets.N8N_URL }}
+          api_key: ${{ secrets.N8N_API_KEY }}
+          workflow_id: ${{ secrets.N8N_DATA_PIPELINE_WORKFLOW_ID }}
+          wait_for_completion: 'true'
+          timeout_seconds: '180'
+
+      - name: Use workflow output
+        run: |
+          echo "Execution ID: ${{ steps.pipeline.outputs.execution_id }}"
+          echo "Status: ${{ steps.pipeline.outputs.status }}"
+
+  # Pattern 3: Full deploy + smoke test
+  deploy-and-validate:
+    name: Deploy + n8n smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to ${{ github.event.inputs.environment }}
+        run: echo "Deploying..."
+
+      - name: Trigger n8n smoke test workflow
+        id: smoke
+        uses: B3NN183/github-action-n8n@v1
+        with:
+          n8n_url: ${{ secrets.N8N_URL }}
+          api_key: ${{ secrets.N8N_API_KEY }}
+          workflow_id: ${{ secrets.N8N_SMOKE_TEST_WORKFLOW_ID }}
+          payload: |
+            {
+              "environment": "${{ github.event.inputs.environment }}",
+              "commit_sha": "${{ github.sha }}"
+            }
+          wait_for_completion: 'true'
+          timeout_seconds: '300'
+
+      - name: Report smoke test result
+        if: always()
+        run: |
+          echo "Status: ${{ steps.smoke.outputs.status }}"
+          echo "Execution ID: ${{ steps.smoke.outputs.execution_id }}"
