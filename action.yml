@@ -1,0 +1,45 @@
+name: 'Execute n8n Workflow'
+description: 'Trigger and monitor an n8n workflow execution from GitHub Actions'
+branding:
+  icon: 'zap'
+  color: 'orange'
+inputs:
+  n8n_url:
+    description: 'Base URL of your n8n instance (e.g. https://n8n.example.com)'
+    required: true
+  api_key:
+    description: 'n8n API key (use GitHub Secrets!)'
+    required: true
+  workflow_id:
+    description: 'ID of the n8n workflow to execute'
+    required: true
+  payload:
+    description: 'JSON payload to send with the workflow execution'
+    required: false
+    default: '{}'
+  wait_for_completion:
+    description: 'Wait for the workflow to complete before proceeding'
+    required: false
+    default: 'true'
+  timeout_seconds:
+    description: 'Maximum seconds to wait for workflow completion'
+    required: false
+    default: '300'
+  poll_interval_seconds:
+    description: 'How often to poll for execution status (seconds)'
+    required: false
+    default: '5'
+  trigger_mode:
+    description: 'How to trigger the workflow: "api" (POST /api/v1/workflows/{id}/execute) or "webhook" (POST /webhook/{id})'
+    required: false
+    default: 'api'
+outputs:
+  execution_id:
+    description: 'The n8n execution ID'
+  status:
+    description: 'Final execution status (success, error, waiting, running, canceled)'
+  data:
+    description: 'Execution output data as JSON string'
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
